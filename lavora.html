@@ -166,7 +166,7 @@ const U = id => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=
 const pic = (src, alt, cls = '') => `<img class="${cls}" src="${src}" alt="${esc(alt)}" loading="lazy" width="800" height="600" onerror="this.onerror=null;this.src=FB">`;
 
 /* ---------- 3. DATA ---------- */
-const ITEMS = [
+let ITEMS = [
   {id:'p1',cat:'pizza',n:'Margherita Pizza',price:65,img:'1574071318508-1cdbab80d002',d:{en:'Tomato sauce, mozzarella, fresh basil.',fr:'Sauce tomate, mozzarella, basilic frais.',ar:'صلصة الطماطم، موزاريلا، ريحان طازج.'}},
   {id:'p2',cat:'pizza',n:'Pepperoni Pizza',price:85,img:'1628840042765-356cda07504e',d:{en:'Mozzarella, pepperoni, tomato sauce.',fr:'Mozzarella, pepperoni, sauce tomate.',ar:'موزاريلا، بيبروني، صلصة الطماطم.'}},
   {id:'p3',cat:'pizza',n:'Quattro Formaggi',price:95,img:'1565299624946-b28f40a0ae38',d:{en:'Four Italian cheeses, creamy sauce.',fr:'Quatre fromages italiens, sauce crémeuse.',ar:'أربعة أجبان إيطالية، صلصة كريمية.'}},
@@ -181,6 +181,18 @@ const ITEMS = [
   {id:'d2',cat:'desserts',n:'Chocolate Fondant',price:45,img:'1624353365286-3f8d62daad51',d:{en:'Warm chocolate cake with a molten heart.',fr:'Gâteau au chocolat tiède au cœur coulant.',ar:'كعكة شوكولاتة دافئة بقلب سائل.'}},
   {id:'d3',cat:'desserts',n:'Cheesecake',price:40,img:'1533134242443-d4fd215305ad',d:{en:'Creamy cheesecake on a buttery biscuit base.',fr:'Cheesecake onctueux sur base de biscuit beurré.',ar:'تشيز كيك كريمي على قاعدة بسكويت بالزبدة.'}}
 ];
+// Load administrator-managed menu from Supabase; retain the built-in menu if the table is not installed yet.
+async function loadManagedMenu() {
+  try {
+    const r = await fetch(CFG.SB_URL + '/rest/v1/lv_menu_items?select=*&available=eq.true&order=sort_order.asc', {headers:{apikey:CFG.SB_KEY}});
+    if (!r.ok) return;
+    const rows = await r.json();
+    if (Array.isArray(rows) && rows.length) {
+      ITEMS = rows.map(p => ({id:p.id, cat:p.category, n:p.name, price:Number(p.price), img:p.image_url, d:p.description || {}}));
+      renderMenu(); renderStatic(); renderCart(); observe();
+    }
+  } catch (_) { /* Existing built-in menu remains available offline. */ }
+}
 const OFFER_IDS = ['p3', 'b1', 'd1'];
 const GALLERY = [['1552566626-52f8b828add9','Restaurant interior'],['1513104890138-7c749659a591','Italian pizza'],['1621996346565-e3dbc646d9a9','Fresh pasta'],['1568901346375-23c9450c58cd','Gourmet burger'],['1571877227200-a0d98ea607e9','Dessert'],['1559339352-11d035aa65de','Restaurant atmosphere']];
 const REVIEWS = [
@@ -214,7 +226,7 @@ const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.
 const observe = () => $$('.fade:not(.in)').forEach(e => io ? io.observe(e) : e.classList.add('in'));
 
 /* ---------- 7. RENDER ---------- */
-const card = i => `<article class="card fade">${pic(U(i.img), i.n)}<div class="cb"><h3>${i.n}</h3><p>${i.d[lang]}</p>
+const card = i => `<article class="card fade">${pic(String(i.img).startsWith('http') ? i.img : U(i.img), i.n)}<div class="cb"><h3>${i.n}</h3><p>${i.d[lang]}</p>
   <div class="row"><span class="price">${money(i.price)}</span><button class="btn sm" data-add="${i.id}">${t('add')}</button></div></div></article>`;
 function renderMenu() {
   $('#tabs').innerHTML = ['all','pizza','pasta','burgers','drinks','desserts'].map(c => `<button class="tab" role="tab" data-tab="${c}" aria-selected="${c === cat}">${t('cat_' + c)}</button>`).join('');
@@ -230,7 +242,7 @@ function renderCart() {
   const ids = Object.keys(cart), sub = subtotal();
   $('#badge').textContent = count();
   $('#cartList').innerHTML = ids.length ? ids.map(id => { const i = find(id), q = cart[id];
-    return `<div class="li">${pic(U(i.img), i.n)}<div><b>${i.n}</b><br><span class="muted">${money(i.price * q)}</span></div>
+    return `<div class="li">${pic(String(i.img).startsWith('http') ? i.img : U(i.img), i.n)}<div><b>${i.n}</b><br><span class="muted">${money(i.price * q)}</span></div>
     <div><div class="q"><button data-q="${id}" data-d="-1" aria-label="-">−</button><span aria-label="${t('qty')}">${q}</span><button data-q="${id}" data-d="1" aria-label="+" ${q >= CFG.MAX_QTY ? 'disabled' : ''}>+</button></div>
     <button class="x" data-rm="${id}" aria-label="Remove">✕</button></div></div>`; }).join('') : `<p class="muted">${t('empty')}</p>`;
   const fee = feeFor('delivery', sub);
@@ -325,6 +337,7 @@ $('#cartBtn').onclick = () => openDrawer(true); $('#closeCart').onclick = () => 
 $('#co').addEventListener('click', e => { if (e.target.id === 'co') closeCheckout(); });
 $('#burger').onclick = () => { const o = $('#mainNav').classList.toggle('open'); $('#burger').setAttribute('aria-expanded', o); };
 $('#lang').onchange = e => { lang = e.target.value; applyLang(); };
+loadManagedMenu();
 applyLang();
 </script>
 </body></html>
